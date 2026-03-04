@@ -1,0 +1,69 @@
+{
+  "timestamp": "2026-02-12T19:32:42.082Z",
+  "supabaseUrl": "https://ofzvaqjdmvoywbbnlqom.supabase.co",
+  "summary": {
+    "total": 8,
+    "passed": 5,
+    "failed": 3,
+    "warnings": 0,
+    "info": 0
+  },
+  "results": [
+    {
+      "test": "Supabase Connection",
+      "status": "PASS",
+      "message": "Successfully connected to Supabase"
+    },
+    {
+      "test": "Supabase Auth",
+      "status": "PASS",
+      "message": "Auth service accessible"
+    },
+    {
+      "test": "Products Bucket",
+      "status": "FAIL",
+      "message": "Bucket 'products' does not exist",
+      "details": {
+        "availableBuckets": []
+      }
+    },
+    {
+      "test": "Bucket Configuration",
+      "status": "FAIL",
+      "message": "Failed to get bucket configuration",
+      "details": null,
+      "error": "Bucket not found"
+    },
+    {
+      "test": "Upload Permission",
+      "status": "FAIL",
+      "message": "Upload denied",
+      "details": null,
+      "error": "new row violates row-level security policy"
+    },
+    {
+      "test": "List Objects (RLS)",
+      "status": "PASS",
+      "message": "Can list objects in bucket",
+      "details": {
+        "count": 0
+      }
+    },
+    {
+      "test": "Public URL Generation",
+      "status": "PASS",
+      "message": "Public URL can be generated",
+      "details": {
+        "url": "https://ofzvaqjdmvoywbbnlqom.supabase.co/storage/v1/object/public/products/test-nonexistent.png"
+      }
+    },
+    {
+      "test": "Network Connectivity",
+      "status": "PASS",
+      "message": "Connected to Supabase Storage (111ms latency)",
+      "details": {
+        "bucketsCount": 0
+      }
+    }
+  ]
+}

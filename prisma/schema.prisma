@@ -1,0 +1,474 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  engineType = "library"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================
+// ENUM TYPES
+// ============================================
+
+enum UserRole {
+  admin
+  business
+  customer
+}
+
+enum OrderStatus {
+  pending
+  confirmed
+  processing
+  shipped
+  delivered
+  cancelled
+  refunded
+}
+
+enum PaymentStatus {
+  pending
+  paid
+  failed
+  refunded
+}
+
+enum InventoryStatus {
+  available
+  low_stock
+  out_of_stock
+  reserved
+}
+
+enum NotificationType {
+  order
+  inventory
+  system
+  promotion
+}
+
+enum BusinessStatus {
+  pending
+  verified
+  rejected
+}
+
+enum LocationType {
+  warehouse
+  store
+}
+
+enum TransactionType {
+  add
+  remove
+  adjust
+  transfer_in
+  transfer_out
+  return_item
+  damage
+  expired
+}
+
+// ============================================
+// USERS TABLE
+// ============================================
+
+model User {
+  id              String    @id @default(uuid())
+  email           String    @unique
+  passwordHash    String    @map("password_hash")
+  firstName       String?   @map("first_name")
+  lastName        String?   @map("last_name")
+  phone           String?
+  role            UserRole  @default(customer)
+  isActive        Boolean   @default(true) @map("is_active")
+  emailVerifiedAt DateTime? @map("email_verified_at")
+  lastLoginAt     DateTime? @map("last_login_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @default(now()) @map("updated_at")
+
+  // Relations
+  businesses              Business[]             @relation("UserBusinesses")
+  orders                  Order[]
+  notifications           Notification[]
+  passwordResets          PasswordReset[]
+  supplierSearches        SupplierSearch[]
+  inventoryTransactions   InventoryTransaction[] @relation("CreatedByUser")
+
+  @@map("users")
+}
+
+// ============================================
+// BUSINESSES TABLE
+// ============================================
+
+model Business {
+  id                  String         @id @default(uuid())
+  userId              String         @map("user_id")
+  businessName        String         @map("business_name")
+  businessEmail       String?        @map("business_email")
+  businessPhone       String?        @map("business_phone")
+  taxId               String?        @map("tax_id")
+  registrationNumber  String?        @map("registration_number")
+  businessType        String?        @map("business_type")
+  website             String?
+  description         String?
+  logoUrl             String?        @map("logo_url")
+  addressLine1        String?        @map("address_line1")
+  addressLine2        String?        @map("address_line2")
+  city                String?
+  state               String?
+  postalCode          String?        @map("postal_code")
+  country             String         @default("US")
+  status              BusinessStatus @default(pending)
+  verifiedAt          DateTime?      @map("verified_at")
+  createdAt           DateTime       @default(now()) @map("created_at")
+  updatedAt           DateTime       @default(now()) @map("updated_at")
+
+  // Relations
+  user     User     @relation("UserBusinesses", fields: [userId], references: [id], onDelete: Cascade)
+  products Product[]
+  orders   Order[]
+
+  @@map("businesses")
+}
+
+// ============================================
+// BRANDS TABLE
+// ============================================
+
+model Brand {
+  id          String    @id @default(uuid())
+  name        String
+  slug        String    @unique
+  description String?
+  logoUrl     String?   @map("logo_url")
+  website     String?
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @default(now()) @map("updated_at")
+
+  // Relations
+  products Product[]
+
+  @@map("brands")
+}
+
+// ============================================
+// PRODUCTS TABLE
+// ============================================
+
+model Product {
+  id                  String    @id @default(uuid())
+  sku                 String    @unique
+  name                String
+  slug                String    @unique
+  description         String?
+  shortDescription    String?   @map("short_description")
+  brandId             String?   @map("brand_id")
+  businessId          String?   @map("business_id")
+  categoryId          String?   @map("category_id")
+  basePrice           Decimal   @db.Decimal(10, 2) @map("base_price")
+  costPrice           Decimal?  @db.Decimal(10, 2) @map("cost_price")
+  compareAtPrice      Decimal?  @db.Decimal(10, 2) @map("compare_at_price")
+  weight              Decimal?  @db.Decimal(8, 2)
+  weightUnit          String?   @map("weight_unit")
+  dimensionsLength    Decimal?  @map("dimensions_length")
+  dimensionsWidth     Decimal?  @map("dimensions_width")
+  dimensionsHeight    Decimal?  @map("dimensions_height")
+  dimensionsUnit      String?   @map("dimensions_unit")
+  imageUrl            String?   @map("image_url")
+  isActive            Boolean   @default(true) @map("is_active")
+  isFeatured          Boolean   @default(false) @map("is_featured")
+  minOrderQuantity    Int       @default(1) @map("min_order_quantity")
+  maxOrderQuantity    Int?      @map("max_order_quantity")
+  leadTimeDays        Int       @default(3) @map("lead_time_days")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @default(now()) @map("updated_at")
+
+  // Relations
+  brand              Brand?               @relation(fields: [brandId], references: [id])
+  business           Business?            @relation(fields: [businessId], references: [id])
+  productImages      ProductImage[]
+  inventory          Inventory[]
+  inventoryTransactions InventoryTransaction[]
+  orderItems         OrderItem[]
+
+  @@map("products")
+}
+
+// ============================================
+// PRODUCT IMAGES TABLE
+// ============================================
+
+model ProductImage {
+  id          String   @id @default(uuid())
+  productId   String   @map("product_id")
+  imageUrl    String   @map("image_url")
+  altText     String?  @map("alt_text")
+  sortOrder   Int      @default(0) @map("sort_order")
+  isPrimary   Boolean  @default(false) @map("is_primary")
+  fileSize    Int?     @map("file_size")
+  fileType    String?  @map("file_type")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @default(now()) @map("updated_at")
+
+  // Relations
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("product_images")
+}
+
+// ============================================
+// WAREHOUSES TABLE
+// ============================================
+
+model Warehouse {
+  id            String    @id @default(uuid())
+  name          String
+  code          String    @unique
+  addressLine1  String?   @map("address_line1")
+  addressLine2  String?   @map("address_line2")
+  city          String?
+  state         String?
+  postalCode    String?   @map("postal_code")
+  country       String    @default("US")
+  contactName   String?   @map("contact_name")
+  contactPhone  String?   @map("contact_phone")
+  contactEmail  String?   @map("contact_email")
+  operatingHours Json?   @map("operating_hours")
+  isActive      Boolean   @default(true) @map("is_active")
+  isPrimary     Boolean   @default(false) @map("is_primary")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @default(now()) @map("updated_at")
+
+  // Relations
+  stores               Store[]
+  inventory            Inventory[]
+  inventoryTransactions InventoryTransaction[]
+  orderItems           OrderItem[]
+
+  @@map("warehouses")
+}
+
+// ============================================
+// STORES TABLE
+// ============================================
+
+model Store {
+  id            String    @id @default(uuid())
+  name          String
+  code          String    @unique
+  warehouseId   String    @map("warehouse_id")
+  addressLine1  String?   @map("address_line1")
+  addressLine2  String?   @map("address_line2")
+  city          String?
+  state         String?
+  postalCode    String?   @map("postal_code")
+  country       String    @default("US")
+  contactName   String?   @map("contact_name")
+  contactPhone  String?   @map("contact_phone")
+  contactEmail  String?   @map("contact_email")
+  operatingHours Json?   @map("operating_hours")
+  isActive      Boolean   @default(true) @map("is_active")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @default(now()) @map("updated_at")
+
+  // Relations
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  inventory Inventory[]
+
+  @@map("stores")
+}
+
+// ============================================
+// INVENTORY TABLE
+// ============================================
+
+model Inventory {
+  id               String         @id @default(uuid())
+  productId        String         @map("product_id")
+  locationType     LocationType   @default(warehouse) @map("location_type")
+  warehouseId      String?        @map("warehouse_id")
+  storeId          String?        @map("store_id")
+  quantityAvailable Int           @default(0) @map("quantity_available")
+  quantityReserved Int           @default(0) @map("quantity_reserved")
+  quantityOnHand   Int            @map("quantity_on_hands")
+  reorderLevel     Int            @default(10) @map("reorder_level")
+  reorderQuantity  Int            @default(50) @map("reorder_quantity")
+  minQuantity      Int            @default(0) @map("min_quantity")
+  status           InventoryStatus @map("status")
+  lastRestockedAt  DateTime?      @map("last_restocked_at")
+  lastUpdated      DateTime       @default(now()) @map("last_updated")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @default(now()) @map("updated_at")
+
+  // Relations
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  warehouse Warehouse? @relation(fields: [warehouseId], references: [id], onDelete: Cascade)
+  store     Store?    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, locationType, warehouseId, storeId])
+  @@map("inventory")
+}
+
+// ============================================
+// INVENTORY TRANSACTIONS TABLE
+// ============================================
+
+model InventoryTransaction {
+  id               String         @id @default(uuid())
+  productId        String         @map("product_id")
+  locationType     LocationType   @map("location_type")
+  locationId       String         @map("location_id")
+  transactionType  TransactionType @map("transaction_type")
+  quantityChange   Int            @map("quantity_change")
+  previousQuantity Int            @map("previous_quantity")
+  newQuantity      Int            @map("new_quantity")
+  referenceId      String?        @map("reference_id")
+  referenceType    String?        @map("reference_type")
+  notes            String?
+  createdBy        String?        @map("created_by")
+  createdAt        DateTime       @default(now()) @map("created_at")
+
+  // Relations
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  warehouse Warehouse? @relation(fields: [locationId], references: [id])
+  user      User?     @relation("CreatedByUser", fields: [createdBy], references: [id], onDelete: SetNull)
+
+  @@map("inventory_transactions")
+}
+
+// ============================================
+// ORDERS TABLE
+// ============================================
+
+model Order {
+  id                    String         @id @default(uuid())
+  orderNumber           String         @unique @map("order_number")
+  userId                String?        @map("user_id")
+  businessId            String?        @map("business_id")
+  customerName          String?        @map("customer_name")
+  customerEmail         String?        @map("customer_email")
+  customerPhone         String?        @map("customer_phone")
+  customerAddress       String?        @map("customer_address")
+  status                OrderStatus   @default(pending)
+  paymentStatus         PaymentStatus  @default(pending)
+  subtotal              Decimal        @db.Decimal(10, 2)
+  taxAmount             Decimal        @default(0) @map("tax_amount")
+  shippingAmount        Decimal        @default(0) @map("shipping_amount")
+  discountAmount        Decimal        @default(0) @map("discount_amount")
+  totalAmount           Decimal        @db.Decimal(10, 2) @map("total_amount")
+  shippingAddressLine1  String?        @map("shipping_address_line1")
+  shippingAddressLine2 String?        @map("shipping_address_line2")
+  shippingCity          String?        @map("shipping_city")
+  shippingState         String?        @map("shipping_state")
+  shippingPostalCode    String?        @map("shipping_postal_code")
+  shippingCountry       String?        @map("shipping_country")
+  shippingMethod        String?        @map("shipping_method")
+  trackingNumber        String?        @map("tracking_number")
+  notes                 String?
+  orderedAt             DateTime?      @map("ordered_at")
+  confirmedAt           DateTime?      @map("confirmed_at")
+  shippedAt             DateTime?      @map("shipped_at")
+  deliveredAt           DateTime?      @map("delivered_at")
+  createdAt             DateTime       @default(now()) @map("created_at")
+  updatedAt             DateTime       @default(now()) @map("updated_at")
+
+  // Relations
+  user      User?        @relation(fields: [userId], references: [id])
+  business  Business?    @relation(fields: [businessId], references: [id])
+  orderItems OrderItem[]
+
+  @@map("orders")
+}
+
+// ============================================
+// ORDER ITEMS TABLE
+// ============================================
+
+model OrderItem {
+  id              String   @id @default(uuid())
+  orderId         String   @map("order_id")
+  productId       String?  @map("product_id")
+  productName     String?  @map("product_name")
+  warehouseId     String?  @map("warehouse_id")
+  quantity        Int
+  unitPrice       Decimal  @db.Decimal(10, 2) @map("unit_price")
+  subtotal        Decimal  @db.Decimal(10, 2)
+  discountAmount  Decimal  @default(0) @map("discount_amount")
+  taxAmount       Decimal  @default(0) @map("tax_amount")
+  totalAmount     Decimal  @db.Decimal(10, 2) @map("total_amount")
+  notes           String?
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  // Relations
+  order     Order?    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product   Product?  @relation(fields: [productId], references: [id])
+  warehouse Warehouse? @relation(fields: [warehouseId], references: [id])
+
+  @@map("order_items")
+}
+
+// ============================================
+// NOTIFICATIONS TABLE
+// ============================================
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String           @map("user_id")
+  type      NotificationType
+  title     String
+  message   String
+  data      Json?
+  isRead    Boolean          @default(false) @map("is_read")
+  readAt    DateTime?        @map("read_at")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+// ============================================
+// PASSWORD RESETS TABLE
+// ============================================
+
+model PasswordReset {
+  id        String    @id @default(uuid())
+  email     String
+  token     String
+  expiresAt DateTime  @map("expires_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  usedAt    DateTime? @map("used_at")
+
+  // Relations
+  user User? @relation(fields: [email], references: [email])
+
+  @@unique([email, token])
+  @@map("password_resets")
+}
+
+// ============================================
+// SUPPLIER SEARCHES TABLE
+// ============================================
+
+model SupplierSearch {
+  id            String    @id @default(uuid())
+  userId        String?   @map("user_id")
+  searchQuery   String    @map("search_query")
+  filters       Json?
+  resultsCount  Int?      @map("results_count")
+  sessionId     String?   @map("session_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  // Relations
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("supplier_searches")
+}
